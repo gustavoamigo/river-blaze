@@ -303,16 +303,18 @@ export class GameScene extends Phaser.Scene {
     // hard world edge (the canyon ends somewhere!)
     p.x = clamp(p.x, WORLD.x0 + 26, WORLD.x0 + WORLD.w - 26);
 
-    // islands
-    for (const isl of this.chunksM.islandsIn(p.y - 70, p.y + 70)) {
-      const dx = p.x - isl.x, dy = p.y - isl.y;
-      if (dx * dx + dy * dy < (isl.r + 12) * (isl.r + 12)) { this.crash('island'); return; }
-    }
+    // islands and bridges are solid — except while respawning invulnerable,
+    // otherwise a respawn on top of one would death-loop with no way to deviate
+    if (p.invuln <= 0) {
+      for (const isl of this.chunksM.islandsIn(p.y - 70, p.y + 70)) {
+        const dx = p.x - isl.x, dy = p.y - isl.y;
+        if (dx * dx + dy * dy < (isl.r + 12) * (isl.r + 12)) { this.crash('island'); return; }
+      }
 
-    // bridges (solid until blown up)
-    for (const br of this.bridges) {
-      if (br.hp > 0 && Math.abs(p.y - br.y) < 20 && Math.abs(p.x - br.x) < br.w / 2 + 8) {
-        this.crash('bridge'); return;
+      for (const br of this.bridges) {
+        if (br.hp > 0 && Math.abs(p.y - br.y) < 20 && Math.abs(p.x - br.x) < br.w / 2 + 8) {
+          this.crash('bridge'); return;
+        }
       }
     }
 
@@ -859,7 +861,20 @@ export class GameScene extends Phaser.Scene {
 
   respawn() {
     const p = this.player;
-    p.y = this.camBottom - 140;
+    // Find a safe patch of river: no island, bridge or enemy anywhere near,
+    // so respawning never drops you back into the thing that killed you.
+    let y = this.camBottom - 140;
+    const topLimit = this.camTop + 150;
+    for (let tries = 0; tries < 30 && y > topLimit; tries++) {
+      const s = this.river.sample(y);
+      const islandBad = this.chunksM.islandsIn(y - 170, y + 170)
+        .some((i) => Math.hypot(i.x - s.cx, i.y - y) < i.r + 80);
+      const bridgeBad = this.bridges.some((b) => b.hp > 0 && Math.abs(b.y - y) < 100);
+      const enemyBad = this.enemies.some((e) => Math.hypot(e.x - s.cx, e.y - y) < 190);
+      if (!islandBad && !bridgeBad && !enemyBad) break;
+      y -= 110; // scan further up-canyon until something is clear
+    }
+    p.y = y;
     p.x = this.river.sample(p.y).cx;
     p.vx = 0;
     p.invuln = 2.6;
