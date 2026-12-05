@@ -124,7 +124,9 @@ export class Fx {
   punch(amount) { this.zoomPunch += amount; }
 
   update(dt) {
-    this.zoomBase = damp(this.zoomBase, this.zoomTarget, 3.2, dt);
+    // gentle easing: the zoom should glide (boosts, canyon pinches), while
+    // deliberate punches (bombs, death) still land sharp via zoomPunch
+    this.zoomBase = damp(this.zoomBase, this.zoomTarget, 1.8, dt);
     this.zoomPunch = damp(this.zoomPunch, 0, 3.4, dt);
     return clamp(this.zoomBase + this.zoomPunch, 0.78, 1.5);
   }

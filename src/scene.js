@@ -326,7 +326,6 @@ export class GameScene extends Phaser.Scene {
         pad.spr.setAlpha(0.25);
         this.boostT = 1.7;
         audio.whoosh();
-        this.fx.punch(-0.12);
         this.fx.splashAt(pad.x, pad.y);
         this.addScore(20, pad.x, pad.y);
       }
