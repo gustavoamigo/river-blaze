@@ -193,6 +193,7 @@ export class GameScene extends Phaser.Scene {
     this.river.extend(this.camTop - 3000);
     this.chunksM.ensure(this.camTop - 1500, (chunk) => this.spawnChunkContent(chunk));
     this.chunksM.recycle(this.camBottom + 800);
+    this.chunksM.verify(); // rebuild anything whose textures went missing mid-flight
   }
 
   // ---------------------------------------------------------------- attract mode

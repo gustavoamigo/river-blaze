@@ -95,68 +95,82 @@ export class RiverPath {
 }
 
 // Rasterize one chunk of canyon into a texture (fast: static images, no per-frame polygon work).
-// Returns { image, deco, islands } — deco/islands are live objects the caller must recycle.
+// Returns { image, deco, islands, texKey } — deco/islands are live objects the caller must recycle.
 export function drawChunk(scene, top, river, theme, rng, withIslands) {
   const W = WORLD.w, H = CHUNK_H;
-  const g = scene.add.graphics();
-
-  // Land base + mottled patches.
-  g.fillStyle(theme.land, 1);
-  g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 26; i++) {
-    g.fillStyle(pick(rng, [theme.landDark, theme.landDark, theme.accent]), 0.05 + rng() * 0.09);
-    g.fillEllipse(rand(rng, 0, W), rand(rng, 0, H), rand(rng, 50, 170), rand(rng, 36, 110));
-  }
-
-  // Water, sampled down the chunk. Filled as overlapping solid bands blended from
-  // waterA→waterB: fillGradientStyle does not survive Graphics.generateTexture.
-  // The blend phase is a smooth function of world y, so the shading flows
-  // continuously across chunk boundaries instead of resetting per chunk.
-  const BAND = 24;
-  for (let y0 = 0; y0 < H; y0 += BAND) {
-    const y1 = Math.min(H, y0 + BAND + 1); // 1px overlap hides band seams
-    const s0 = river.sample(top + y0), s1 = river.sample(top + y1);
-    const t = 0.5 - 0.5 * Math.cos(((top + y0 + BAND / 2) * TAU) / 1600);
-    g.fillStyle(lerpColor(theme.waterA, theme.waterB, t), 1);
-    g.fillPoints(poly([
-      [s0.cx - s0.hw - WORLD.x0, y0],
-      [s0.cx + s0.hw - WORLD.x0, y0],
-      [s1.cx + s1.hw - WORLD.x0, y1],
-      [s1.cx - s1.hw - WORLD.x0, y1],
-    ]), true);
-  }
-
-  // Bank outlines, sampled finer than the bands.
-  const left = [], right = [];
-  for (let ly = 0; ly <= H; ly += 12) {
-    const s = river.sample(top + ly);
-    left.push([s.cx - s.hw - WORLD.x0, ly]);
-    right.push([s.cx + s.hw - WORLD.x0, ly]);
-  }
-
-  // Shimmer dashes drifting on the water.
-  g.lineStyle(2, 0xffffff, 0.07);
-  for (let i = 0; i < 55; i++) {
-    const ly = rand(rng, 10, H - 10);
-    const s = river.sample(top + ly);
-    const x = s.cx - s.hw + rand(rng, 12, Math.max(13, s.hw * 2 - 12)) - WORLD.x0;
-    const len = rand(rng, 8, 26);
-    g.lineBetween(x, ly, x + len, ly);
-  }
-
-  // Neon banks: soft outer glow + crisp edge line + inner shore tint.
-  for (const [width, alpha] of [[11, 0.10], [4, 0.85]]) {
-    g.lineStyle(width, theme.accent, alpha);
-    g.strokePoints(poly(left), false);
-    g.strokePoints(poly(right), false);
-  }
-  g.lineStyle(2, theme.shore, 0.3);
-  g.strokePoints(poly(left.map(([x, y]) => [x + 7, y])), false);
-  g.strokePoints(poly(right.map(([x, y]) => [x - 7, y])), false);
-
   const key = `chunk_${scene.nextChunkKey++}`;
+
+  // All the raster work, isolated so it can be retried on a blank raster.
+  const paint = (g) => {
+    // Land base + mottled patches.
+    g.fillStyle(theme.land, 1);
+    g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle(pick(rng, [theme.landDark, theme.landDark, theme.accent]), 0.05 + rng() * 0.09);
+      g.fillEllipse(rand(rng, 0, W), rand(rng, 0, H), rand(rng, 50, 170), rand(rng, 36, 110));
+    }
+
+    // Water, sampled down the chunk. Filled as overlapping solid bands blended from
+    // waterA→waterB: fillGradientStyle does not survive Graphics.generateTexture.
+    // The blend phase is a smooth function of world y, so the shading flows
+    // continuously across chunk boundaries instead of resetting per chunk.
+    const BAND = 24;
+    for (let y0 = 0; y0 < H; y0 += BAND) {
+      const y1 = Math.min(H, y0 + BAND + 1); // 1px overlap hides band seams
+      const s0 = river.sample(top + y0), s1 = river.sample(top + y1);
+      const t = 0.5 - 0.5 * Math.cos(((top + y0 + BAND / 2) * TAU) / 1600);
+      g.fillStyle(lerpColor(theme.waterA, theme.waterB, t), 1);
+      g.fillPoints(poly([
+        [s0.cx - s0.hw - WORLD.x0, y0],
+        [s0.cx + s0.hw - WORLD.x0, y0],
+        [s1.cx + s1.hw - WORLD.x0, y1],
+        [s1.cx - s1.hw - WORLD.x0, y1],
+      ]), true);
+    }
+
+    // Bank outlines, sampled finer than the bands.
+    const left = [], right = [];
+    for (let ly = 0; ly <= H; ly += 12) {
+      const s = river.sample(top + ly);
+      left.push([s.cx - s.hw - WORLD.x0, ly]);
+      right.push([s.cx + s.hw - WORLD.x0, ly]);
+    }
+
+    // Shimmer dashes drifting on the water.
+    g.lineStyle(2, 0xffffff, 0.07);
+    for (let i = 0; i < 55; i++) {
+      const ly = rand(rng, 10, H - 10);
+      const s = river.sample(top + ly);
+      const x = s.cx - s.hw + rand(rng, 12, Math.max(13, s.hw * 2 - 12)) - WORLD.x0;
+      const len = rand(rng, 8, 26);
+      g.lineBetween(x, ly, x + len, ly);
+    }
+
+    // Neon banks: soft outer glow + crisp edge line + inner shore tint.
+    for (const [width, alpha] of [[11, 0.10], [4, 0.85]]) {
+      g.lineStyle(width, theme.accent, alpha);
+      g.strokePoints(poly(left), false);
+      g.strokePoints(poly(right), false);
+    }
+    g.lineStyle(2, theme.shore, 0.3);
+    g.strokePoints(poly(left.map(([x, y]) => [x + 7, y])), false);
+    g.strokePoints(poly(right.map(([x, y]) => [x - 7, y])), false);
+  };
+
+  let g = scene.add.graphics();
+  paint(g);
   g.generateTexture(key, W, H);
   g.destroy();
+
+  // Under memory pressure a browser can hand back an empty canvas; a blank chunk
+  // texture would render as a black hole in the world. Check and retry once.
+  if (chunkBlank(scene, key)) {
+    console.warn('[river-blaze] chunk raster came back blank — retrying', top);
+    g = scene.add.graphics();
+    paint(g);
+    g.generateTexture(key, W, H);
+    g.destroy();
+  }
 
   const image = scene.add.image(WORLD.x0, top, key).setOrigin(0, 0).setDepth(0);
 
@@ -209,7 +223,19 @@ export function drawChunk(scene, top, river, theme, rng, withIslands) {
     }
   }
 
-  return { image, deco, islands };
+  return { image, deco, islands, texKey: key };
+}
+
+// Did the raster actually get any pixels? (A land fill covers every pixel, so a
+// transparent sample means the 2D context handed back an empty canvas.)
+function chunkBlank(scene, key) {
+  try {
+    const cv = scene.textures.get(key)?.getCanvas?.();
+    if (!cv) return true;
+    return cv.getContext('2d').getImageData(2, 2, 1, 1).data[3] === 0;
+  } catch {
+    return false;
+  }
 }
 
 function randInt(rng, a, b) { return Math.floor(rand(rng, a, b + 0.999)); }
@@ -231,18 +257,42 @@ export class ChunkManager {
   }
 
   // Build chunks until the area above `untilTopY` is covered. Calls onChunk(chunk) for each.
+  // A chunk that fails to build becomes a logged gap, never a frozen world loop.
   ensure(untilTopY, onChunk) {
     if (this.topEdge === undefined) this.topEdge = 1600;
     while (this.topEdge > untilTopY) {
       this.topEdge -= CHUNK_H;
-      const top = this.topEdge;
-      const rng = mulberry32((top * 2654435761) >>> 0 ^ 0x5f3759df);
-      const theme = this.themeFn();
-      const dist = -top;
-      const built = drawChunk(this.scene, top, this.river, theme, rng, dist > 2200);
-      const chunk = { top, ...built, islands: built.islands };
+      const chunk = this.buildChunk(this.topEdge);
       this.chunks.push(chunk);
-      onChunk?.(chunk);
+      if (onChunk && !chunk.empty) onChunk(chunk);
+    }
+  }
+
+  buildChunk(top) {
+    const rng = mulberry32((top * 2654435761) >>> 0 ^ 0x5f3759df);
+    let built = null;
+    try {
+      built = drawChunk(this.scene, top, this.river, this.themeFn(), rng, -top > 2200);
+    } catch (err) {
+      console.warn('[river-blaze] chunk build failed — gap here', top, err);
+    }
+    return built
+      ? { top, ...built }
+      : { top, empty: true, image: null, deco: [], islands: [] };
+  }
+
+  // Self-heal: chunks whose images or textures went missing (context loss, memory
+  // pressure, a swallowed exception) get their visuals rebuilt in place.
+  verify() {
+    for (let i = 0; i < this.chunks.length; i++) {
+      const c = this.chunks[i];
+      if (c.empty) continue;
+      const bad = !c.image?.active || !this.scene.textures.exists(c.texKey)
+        || c.deco.some((d) => !d.active);
+      if (!bad) continue;
+      console.warn('[river-blaze] rebuilding broken chunk', c.top);
+      this.drop(c);
+      this.chunks[i] = this.buildChunk(c.top);
     }
   }
 
@@ -258,10 +308,13 @@ export class ChunkManager {
   }
 
   drop(c) {
-    c.image.destroy();
-    if (c.image.texture) c.image.texture.destroy(); // free the rasterized chunk
-    for (const d of c.deco) d.destroy();
-    for (const isl of c.islands) {
+    c.image?.destroy();
+    if (c.texKey) {
+      const t = this.scene.textures.get(c.texKey);
+      if (t) t.destroy();
+    }
+    for (const d of c.deco || []) d.destroy();
+    for (const isl of c.islands || []) {
       for (const im of isl.imgs) im.destroy();
       const t = this.scene.textures.get(isl.tex);
       if (t) t.destroy();
