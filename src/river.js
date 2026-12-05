@@ -194,7 +194,7 @@ export function drawChunk(scene, top, river, theme, rng, withIslands) {
 
   // Islands in the river (solid obstacles — also returned for collision).
   const islands = [];
-  if (withIslands && chance(rng, 0.55)) {
+  if (withIslands && chance(rng, 0.4)) {
     const count = randInt(rng, 1, 2);
     for (let i = 0; i < count; i++) {
       const ly = rand(rng, 120, H - 120);

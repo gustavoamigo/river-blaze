@@ -75,12 +75,12 @@ export class GameScene extends Phaser.Scene {
     this.bridges = []; this.pads = []; this.depots = [];
 
     this.score = 0; this.combo = 1; this.comboT = 0; this.kills = 0;
-    this.lives = 3; this.bombs = 2; this.fuel = 100;
+    this.lives = 5; this.bombs = 3; this.fuel = 100;
     this.dist = 0; this.speed = 0; this.boostT = 0;
     this.nextZoneAt = ZONE_LEN; this.zoneCount = 0;
     this.nextBridgeY = -2400;
     this.plainHinted = false;
-    this.fireCd = 0; this.jetTimer = rand(this.rng, 5, 9); this.ambientT = 1;
+    this.fireCd = 0; this.jetTimer = rand(this.rng, 8, 13); this.ambientT = 1;
     this.lastCountN = 99;
     this.deathT = 0; this.deathCause = '';
     this.countdownT = 0;
@@ -242,13 +242,13 @@ export class GameScene extends Phaser.Scene {
     p.vx = damp(p.vx, ax * 340, ax !== 0 ? 9 : 5.5, dt);
     p.x += p.vx * dt;
 
-    // ---- throttle ----
-    let speed = 175 + clamp(this.dist * 0.008, 0, 150);
+    // ---- throttle: a gentler ramp than an arcade cabinet from 1982 ----
+    let speed = 160 + clamp(this.dist * 0.006, 0, 90);
     let boosting = false;
     if (cmd.up && this.fuel > 0) boosting = true;
     if (this.boostT > 0) { this.boostT -= dt; boosting = true; }
     if (cmd.down) speed *= 0.55;
-    if (boosting) speed *= 1.5;
+    if (boosting) speed *= 1.4;
     this.speed = speed;
     p.y -= speed * dt;
     this.dist = Math.max(this.dist, -p.y);
@@ -258,8 +258,8 @@ export class GameScene extends Phaser.Scene {
     this.jet.setRotation(damp(this.jet.rotation, clamp(p.vx / 340, -1, 1) * 0.42, 12, dt));
     this.fx.trail.setFrequency(boosting ? 8 : 16);
 
-    // ---- fuel ----
-    this.fuel = clamp(this.fuel - (3.0 + (boosting ? 2.4 : 0)) * dt, 0, 100);
+    // ---- fuel: the tank lasts a good long while ----
+    this.fuel = clamp(this.fuel - (2.2 + (boosting ? 1.6 : 0)) * dt, 0, 100);
     if (this.fuel <= 0) { this.die('fuel'); return; }
     if (this.fuel < 25) audio.alarm();
 
@@ -294,7 +294,7 @@ export class GameScene extends Phaser.Scene {
     // costs extra fuel (turbulence) and kicks up dust, but it doesn't kill you.
     // Targets, depots and pads all live on the river, so staying over water pays.
     if (Math.abs(p.x - s.cx) > s.hw - 6) {
-      this.fuel = clamp(this.fuel - 2.4 * dt, 0, 100);
+      this.fuel = clamp(this.fuel - 1.5 * dt, 0, 100);
       if (chance(this.rng, dt * 8)) this.fx.smoke.explode(1, p.x + rand(this.rng, -14, 14), p.y + 18);
       if (!this.plainHinted) {
         this.plainHinted = true;
@@ -309,7 +309,7 @@ export class GameScene extends Phaser.Scene {
     if (p.invuln <= 0) {
       for (const isl of this.chunksM.islandsIn(p.y - 70, p.y + 70)) {
         const dx = p.x - isl.x, dy = p.y - isl.y;
-        if (dx * dx + dy * dy < (isl.r + 12) * (isl.r + 12)) { this.crash('island'); return; }
+        if (dx * dx + dy * dy < (isl.r + 8) * (isl.r + 8)) { this.crash('island'); return; }
       }
 
       for (const br of this.bridges) {
@@ -337,7 +337,7 @@ export class GameScene extends Phaser.Scene {
     for (const d of this.depots) {
       if (Math.abs(p.x - d.x) < 46 && Math.abs(p.y - d.y) < 24) {
         refuelling = true;
-        this.fuel = clamp(this.fuel + 26 * dt, 0, 100);
+        this.fuel = clamp(this.fuel + 34 * dt, 0, 100);
         audio.refuelTick();
         this.fx.refuel.explode(2, p.x + rand(this.rng, -18, 18), p.y + 14);
       }
@@ -353,7 +353,7 @@ export class GameScene extends Phaser.Scene {
     if (p.invuln <= 0) {
       for (const e of this.enemies) {
         const dx = p.x - e.x, dy = p.y - e.y;
-        const r = e.r + 13;
+        const r = e.r + 10;
         if (dx * dx + dy * dy < r * r) {
           this.killEnemy(e, false);
           this.crash('enemy');
@@ -366,7 +366,7 @@ export class GameScene extends Phaser.Scene {
     this.jetTimer -= dt;
     if (this.jetTimer <= 0) {
       const diff = clamp(this.dist / 20000, 0, 1);
-      this.jetTimer = rand(this.rng, 5, 10) - diff * 2.5;
+      this.jetTimer = rand(this.rng, 8, 13) - diff * 2;
       this.spawnCrossJet();
     }
 
@@ -426,7 +426,7 @@ export class GameScene extends Phaser.Scene {
   dropBomb(e) {
     this.ebombs.push({
       x: e.x, y: e.y + 12, vy: 90,
-      targetY: this.player.y - 170,
+      targetY: this.player.y - 120,
       spr: this.add.image(e.x, e.y + 12, 'bomb').setDepth(21),
     });
     audio.bombWhistle();
@@ -487,7 +487,7 @@ export class GameScene extends Phaser.Scene {
       let dead = sh.life <= 0 || sh.y > this.camBottom + 150 || sh.x < -150 || sh.x > VIEW.w + 150;
       if (!dead && p.invuln <= 0) {
         const dx = p.x - sh.x, dy = p.y - sh.y;
-        if (dx * dx + dy * dy < 17 * 17) { this.crash('shot'); dead = true; }
+        if (dx * dx + dy * dy < 14 * 14) { this.crash('shot'); dead = true; }
       }
       if (dead) {
         if (sh.life <= 0) this.fx.splashAt(sh.x, sh.y);
@@ -503,12 +503,12 @@ export class GameScene extends Phaser.Scene {
       const b = this.ebombs[i];
       b.vy += 300 * dt;
       b.y += b.vy * dt;
-      b.x = damp(b.x, p.x, 0.5, dt); // lazy guidance — juke it!
+      b.x = damp(b.x, p.x, 0.35, dt); // lazy guidance — juke it!
       b.spr.setPosition(b.x, b.y).setRotation(Math.sin(this.timeNow * 0.02) * 0.2);
       let dead = false;
       if (p.invuln <= 0) {
         const dx = p.x - b.x, dy = p.y - b.y;
-        if (dx * dx + dy * dy < 24 * 24) { dead = true; this.explodeBomb(b); this.crash('bomb'); }
+        if (dx * dx + dy * dy < 20 * 20) { dead = true; this.explodeBomb(b); this.crash('bomb'); }
       }
       if (!dead && b.y >= b.targetY) { dead = true; this.explodeBomb(b); }
       if (dead) { b.spr.destroy(); this.ebombs.splice(i, 1); }
@@ -526,7 +526,7 @@ export class GameScene extends Phaser.Scene {
     const p = this.player;
     if (this.state === 'play' && p.invuln <= 0) {
       const dx = p.x - b.x, dy = p.y - b.y;
-      if (dx * dx + dy * dy < 66 * 66) this.crash('bomb');
+      if (dx * dx + dy * dy < 56 * 56) this.crash('bomb');
     }
   }
 
@@ -536,20 +536,20 @@ export class GameScene extends Phaser.Scene {
     const top = chunk.top, bottom = top + CHUNK_H;
     const dist = -top;
     const diff = clamp(dist / 20000, 0, 1);
-    if (dist < 700) return; // calm stretch right after takeoff
+    if (dist < 1400) return; // a calm stretch to learn the controls
 
     if (chance(this.rng, 0.5)) this.addPad(rand(this.rng, top + 100, bottom - 100));
     if (chance(this.rng, 0.15 + diff * 0.12)) this.addPad(rand(this.rng, top + 100, bottom - 100));
 
-    const depotP = 0.4 + (this.fuel < 45 ? 0.28 : 0);
+    const depotP = 0.55 + (this.fuel < 45 ? 0.3 : 0);
     if (chance(this.rng, depotP)) this.addDepot(rand(this.rng, top + 150, bottom - 150));
 
     if (this.nextBridgeY > top && this.nextBridgeY <= bottom && dist > 1600) {
       this.addBridge(this.nextBridgeY);
-      this.nextBridgeY -= rand(this.rng, 2600, 4200);
+      this.nextBridgeY -= rand(this.rng, 3200, 5000);
     }
 
-    const count = randInt(this.rng, 3, 4 + Math.round(diff * 4));
+    const count = randInt(this.rng, 2, 2 + Math.round(diff * 3));
     for (let i = 0; i < count; i++) {
       this.spawnEnemy(this.pickEnemyKind(dist), rand(this.rng, top + 60, bottom - 60));
     }
@@ -559,8 +559,8 @@ export class GameScene extends Phaser.Scene {
     const r = this.rng();
     if (dist < 1800) return 'boat';
     if (dist < 3200) return r < 0.65 ? 'boat' : 'heli';
-    if (dist < 6000) return r < 0.45 ? 'boat' : r < 0.75 ? 'heli' : 'tank';
-    return r < 0.3 ? 'boat' : r < 0.55 ? 'heli' : r < 0.8 ? 'tank' : 'boat';
+    if (dist < 6000) return r < 0.55 ? 'boat' : 'heli'; // no snipers until you're warmed up
+    return r < 0.35 ? 'boat' : r < 0.6 ? 'heli' : r < 0.8 ? 'tank' : 'boat';
   }
 
   spawnEnemy(kind, y) {
@@ -569,17 +569,17 @@ export class GameScene extends Phaser.Scene {
     let e;
     if (kind === 'boat') {
       const x = s.cx + rand(this.rng, -0.6, 0.6) * (s.hw - 26);
-      e = { kind, x, y, vx: pick(this.rng, [-1, 1]) * rand(this.rng, 55, 115) * (1 + diff * 0.5), hp: 1, r: 20, cd: rand(this.rng, 1.2, 3) };
+      e = { kind, x, y, vx: pick(this.rng, [-1, 1]) * rand(this.rng, 55, 115) * (1 + diff * 0.5), hp: 1, r: 20, cd: rand(this.rng, 2.5, 4.5) };
       e.spr = this.add.image(x, y, 'boat').setDepth(20);
     } else if (kind === 'heli') {
       const x = s.cx + rand(this.rng, -0.5, 0.5) * (s.hw - 30);
-      e = { kind, x, y, baseY: y, seed: rand(this.rng, 0, 9), hp: 2, r: 20, cd: rand(this.rng, 1.5, 3) };
+      e = { kind, x, y, baseY: y, seed: rand(this.rng, 0, 9), hp: 2, r: 20, cd: rand(this.rng, 3, 5) };
       e.spr = this.add.image(x, y, 'heli').setDepth(20);
       e.rotor = this.add.image(x, y - 12, 'rotor').setDepth(21).setAlpha(0.9);
     } else if (kind === 'tank') {
       const side = pick(this.rng, [-1, 1]);
       const x = s.cx + side * (s.hw + rand(this.rng, 46, 95));
-      e = { kind, x, y, hp: 2, r: 18, cd: rand(this.rng, 1, 2.5) };
+      e = { kind, x, y, hp: 2, r: 18, cd: rand(this.rng, 2, 4) };
       e.spr = this.add.image(x, y, 'tank').setDepth(20);
     } else return;
     this.enemies.push(e);
@@ -601,7 +601,7 @@ export class GameScene extends Phaser.Scene {
   spawnGunship() {
     const y = this.player.y - 1500;
     const s = this.river.sample(y);
-    const hp = 12 + this.zoneCount * 4;
+    const hp = 8 + this.zoneCount * 3;
     const e = {
       kind: 'gunship', x: s.cx, y, hp, maxHp: hp, r: 42,
       cd: 2.2, bombCd: 3, entering: true,
@@ -630,8 +630,8 @@ export class GameScene extends Phaser.Scene {
           if (playing && p.y - e.y > -60 && p.y - e.y < 480) {
             e.cd -= dt;
             if (e.cd <= 0) {
-              e.cd = rand(this.rng, 2.2, 3.8);
-              this.fireShot(e.x, e.y - 8, p.x, p.y, 235);
+              e.cd = rand(this.rng, 3.2, 5.2);
+              this.fireShot(e.x, e.y - 8, p.x, p.y, 190);
             }
           }
           break;
@@ -644,7 +644,7 @@ export class GameScene extends Phaser.Scene {
           if (playing && p.y - e.y > 40 && p.y - e.y < 480) {
             e.cd -= dt;
             if (e.cd <= 0) {
-              e.cd = rand(this.rng, 1.8, 3.2);
+              e.cd = rand(this.rng, 2.8, 4.4);
               this.dropBomb(e);
             }
           }
@@ -657,8 +657,8 @@ export class GameScene extends Phaser.Scene {
               e.spr.setRotation(Math.atan2(dy, p.x - e.x) + Math.PI / 2);
               e.cd -= dt;
               if (e.cd <= 0) {
-                e.cd = rand(this.rng, 2.0, 3.4);
-                this.fireShot(e.x, e.y - 12, p.x, p.y, 265);
+                e.cd = rand(this.rng, 3.0, 4.6);
+                this.fireShot(e.x, e.y - 12, p.x, p.y, 210);
               }
             }
           }
@@ -679,12 +679,12 @@ export class GameScene extends Phaser.Scene {
             if (playing) {
               e.cd -= dt;
               if (e.cd <= 0) {
-                e.cd = rand(this.rng, 1.3, 2.0);
+                e.cd = rand(this.rng, 2.0, 2.8);
                 for (const spread of [-0.22, 0, 0.22]) {
                   const dx = p.x - e.x, dy = p.y - e.y;
                   const a = Math.atan2(dy, dx) + spread;
                   this.shots.push({
-                    x: e.x, y: e.y + 20, vx: Math.cos(a) * 280, vy: Math.sin(a) * 280, life: 4,
+                    x: e.x, y: e.y + 20, vx: Math.cos(a) * 230, vy: Math.sin(a) * 230, life: 4,
                     spr: this.add.image(e.x, e.y + 20, 'shell').setDepth(21)
                       .setTint(0xff8f6e).setBlendMode(Phaser.BlendModes.ADD),
                   });
@@ -692,7 +692,7 @@ export class GameScene extends Phaser.Scene {
                 audio.hitmark();
               }
               e.bombCd -= dt;
-              if (e.bombCd <= 0) { e.bombCd = rand(this.rng, 2.4, 3.6); this.dropBomb(e); }
+              if (e.bombCd <= 0) { e.bombCd = rand(this.rng, 3.4, 4.8); this.dropBomb(e); }
             }
           }
           e.glow.setPosition(e.x, e.y).setAlpha(0.4 + Math.sin(this.timeNow * 0.008) * 0.15);
@@ -791,10 +791,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   addBridge(y) {
-    const s = this.river.sample(y);
-    const w = s.hw * 2;
-    const spr = this.add.image(s.cx, y, bridgeTexture(this, w)).setDepth(10);
-    this.bridges.push({ x: s.cx, y, w, hp: 3, spr });
+      const s = this.river.sample(y);
+      const w = s.hw * 2;
+      const spr = this.add.image(s.cx, y, bridgeTexture(this, w)).setDepth(10);
+      this.bridges.push({ x: s.cx, y, w, hp: 2, spr });
   }
 
   cullStatics() {
@@ -878,7 +878,7 @@ export class GameScene extends Phaser.Scene {
     p.y = y;
     p.x = this.river.sample(p.y).cx;
     p.vx = 0;
-    p.invuln = 2.6;
+    p.invuln = 3.5;
     this.fuel = Math.max(this.fuel, 50); // mercy fuel, so nobody respawns into a dead tank
     this.jet.setVisible(true).setPosition(p.x, p.y).setRotation(0).setAlpha(1);
     this.fx.attachTrail(this.jet);
@@ -922,7 +922,8 @@ export class GameScene extends Phaser.Scene {
     audio.zone();
     this.fx.flash(th.accent, 220);
     this.fx.punch(-0.16); // a breath-wide zoom-out as the world changes colour
-    this.spawnGunship();
+    // the first zone stays gunship-free so new pilots learn the ropes
+    if (this.zoneCount >= 2) this.spawnGunship();
   }
 
   // ---------------------------------------------------------------- score
