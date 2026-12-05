@@ -1,0 +1,13 @@
+{
+  "name": "river-blaze",
+  "private": true,
+  "type": "module",
+  "description": "River Blaze — a neon river-attack arcade game built with Phaser 3. Only for packing the game for the web (tools/build.mjs); the game itself runs from the source files as they are.",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "serve": "python3 tools/serve.py 8765"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.11"
+  }
+}

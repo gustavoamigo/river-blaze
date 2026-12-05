@@ -1,0 +1,13 @@
+{
+  "name": "River Blaze — Neon Jet Attack",
+  "short_name": "River Blaze",
+  "description": "Scorch the canyon! A modern take on the classic river-attack arcade game: winding neon rivers, bombs, boost pads, fuel runs and gunships.",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#05030f",
+  "theme_color": "#ff5a1f",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

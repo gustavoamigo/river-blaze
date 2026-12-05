@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#05030f">
+<title>River Blaze — Neon Jet Attack</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="River Blaze">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/phaser.min.js"></script>
+</head>
+<body>
+<div id="stage">
+  <div id="game"></div>
+  <div id="scanlines" aria-hidden="true"></div>
+  <div id="vignette" aria-hidden="true"></div>
+</div>
+
+<!-- heads-up display, shown while flying -->
+<div id="hud" class="hidden">
+  <div id="hud-top">
+    <div class="pill">SCORE <b id="score">000000</b></div>
+    <div class="pill dim">HI <b id="high">000000</b></div>
+    <div class="pill" id="zone-pill">⚡ <b id="zone-name">EMERALD CANYON</b></div>
+  </div>
+  <div id="hud-side">
+    <div id="fuel-wrap" title="Fuel — refill at green depots!">
+      <div id="fuel-fill"></div>
+      <span id="fuel-label">FUEL</span>
+    </div>
+    <div class="pill small"><span id="lives">🛩🛩🛩</span></div>
+    <div class="pill small">💣 <b id="bombs">2</b></div>
+  </div>
+  <div id="boss-bar" class="hidden" title="Gunship"><div id="boss-fill"></div><span>⚠ GUNSHIP</span></div>
+  <div id="combo" class="hidden">x2</div>
+  <div id="dist-pill" class="pill dim small">0.0 km</div>
+</div>
+
+<button id="btn-mute" aria-label="Sound on/off">🔊</button>
+<button id="btn-pause" class="hidden" aria-label="Pause">⏸</button>
+
+<div id="banner" class="hidden"><div id="banner-main"></div><div id="banner-sub"></div></div>
+<div id="count" class="hidden"></div>
+
+<!-- touch controls -->
+<div id="touch" class="hidden">
+  <div class="tgrp left">
+    <div class="tbtn" id="t-left" aria-label="Steer left">◀</div>
+    <div class="tbtn" id="t-right" aria-label="Steer right">▶</div>
+  </div>
+  <div class="tgrp right">
+    <div class="tbtn fire" id="t-fire" aria-label="Fire">🔥</div>
+    <div class="tbtn bomb" id="t-bomb" aria-label="Bomb">💣</div>
+  </div>
+</div>
+
+<!-- title screen -->
+<div id="screen-title" class="screen">
+  <div id="logo">
+    <div id="logo-top">NEON JET ATTACK</div>
+    <div id="logo-main">RIVER<br>BLAZE</div>
+    <div id="logo-sub">🔥 scorch the canyon 🔥</div>
+  </div>
+  <div id="title-best" class="pill">BEST <b id="title-high">000000</b></div>
+  <button id="btn-play" class="big-btn">TAKE OFF! ✈️</button>
+  <div id="title-hint">
+    ← → steer · ↑ boost · SPACE fire · B bomb · P pause · M mute<br>
+    refill fuel at green depots · blast the bridges · don't touch the banks!
+  </div>
+</div>
+
+<!-- game over -->
+<div id="screen-over" class="screen hidden">
+  <div id="over-banner">💥</div>
+  <h2 id="over-title">SHOT DOWN</h2>
+  <div id="new-record" class="hidden">🏆 NEW RECORD! 🏆</div>
+  <div id="over-stats">
+    <div class="stat">SCORE <b id="over-score">000000</b></div>
+    <div class="stat">DISTANCE <b id="over-dist">0.0 km</b></div>
+    <div class="stat">BEST <b id="over-high">000000</b></div>
+  </div>
+  <div id="over-buttons">
+    <button id="btn-again" class="big-btn">FLY AGAIN 🔁</button>
+    <button id="btn-title" class="big-btn secondary">HANGAR 🏠</button>
+  </div>
+</div>
+
+<!-- pause -->
+<div id="screen-pause" class="screen hidden">
+  <h2>PAUSED</h2>
+  <div id="pause-buttons">
+    <button id="btn-resume" class="big-btn">RESUME ▶</button>
+    <button id="btn-quit" class="big-btn secondary">QUIT TO HANGAR 🏠</button>
+  </div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
