@@ -4,10 +4,20 @@
 import { Phaser } from './phaser.js';
 import { clamp, rand, pick, chance, cosineInterp, mulberry32, poly, lerpColor, TAU } from './util.js';
 
-export const GAME_W = 540;
-export const GAME_H = 960;
-export const WORLD_W = 720;      // chunks are wider than the view so zoom-out never shows the void
-export const WORLD_X0 = -90;     // world x runs from WORLD_X0 to WORLD_X0 + WORLD_W
+// View size is chosen once at boot (see main.js): a wide landscape canyon on desktop,
+// a taller portrait one on phones. Everything reads it through this object.
+export const VIEW = { w: 640, h: 960 };
+
+// Chunks are wider than the view so zoom-out never shows the void.
+export const WORLD = { w: 830, x0: -95 };
+
+export function configureView(w, h) {
+  VIEW.w = w;
+  VIEW.h = h;
+  WORLD.w = Math.ceil(w / 0.78) + 48; // covers the camera's max zoom-out (0.78)
+  WORLD.x0 = Math.round((w - VIEW.w) / 2);
+}
+
 export const CHUNK_H = 1024;
 
 // Zone palettes, cycled as you fly. Each zone is a whole new canyon.
@@ -41,9 +51,9 @@ export class RiverPath {
     this.step = 460;
     this.points = [];
     // A wide, straight launch corridor so nobody dies right after takeoff.
-    this.points.push({ y: 1400, cx: GAME_W / 2, hw: 260 });
-    this.points.push({ y: 800, cx: GAME_W / 2, hw: 240 });
-    this.points.push({ y: 300, cx: GAME_W / 2, hw: 190 });
+    this.points.push({ y: 1400, cx: VIEW.w / 2, hw: 260 });
+    this.points.push({ y: 800, cx: VIEW.w / 2, hw: 240 });
+    this.points.push({ y: 300, cx: VIEW.w / 2, hw: 190 });
     this.lastY = 300;
     this.extend(-4000);
   }
@@ -59,7 +69,7 @@ export class RiverPath {
       let hw = clamp(prev.hw + rand(this.rng, -34, 34), 72, 165);
       if (chance(this.rng, 0.16)) hw = rand(this.rng, 62, 86); // sudden canyon pinch
       const margin = hw + 70;
-      cx = clamp(cx, margin, GAME_W - margin);
+      cx = clamp(cx, margin, VIEW.w - margin);
       this.points.push({ y, cx, hw });
       this.lastY = y;
     }
@@ -87,7 +97,7 @@ export class RiverPath {
 // Rasterize one chunk of canyon into a texture (fast: static images, no per-frame polygon work).
 // Returns { image, deco, islands } — deco/islands are live objects the caller must recycle.
 export function drawChunk(scene, top, river, theme, rng, withIslands) {
-  const W = WORLD_W, H = CHUNK_H;
+  const W = WORLD.w, H = CHUNK_H;
   const g = scene.add.graphics();
 
   // Land base + mottled patches.
@@ -109,10 +119,10 @@ export function drawChunk(scene, top, river, theme, rng, withIslands) {
     const t = 0.5 - 0.5 * Math.cos(((top + y0 + BAND / 2) * TAU) / 1600);
     g.fillStyle(lerpColor(theme.waterA, theme.waterB, t), 1);
     g.fillPoints(poly([
-      [s0.cx - s0.hw - WORLD_X0, y0],
-      [s0.cx + s0.hw - WORLD_X0, y0],
-      [s1.cx + s1.hw - WORLD_X0, y1],
-      [s1.cx - s1.hw - WORLD_X0, y1],
+      [s0.cx - s0.hw - WORLD.x0, y0],
+      [s0.cx + s0.hw - WORLD.x0, y0],
+      [s1.cx + s1.hw - WORLD.x0, y1],
+      [s1.cx - s1.hw - WORLD.x0, y1],
     ]), true);
   }
 
@@ -120,8 +130,8 @@ export function drawChunk(scene, top, river, theme, rng, withIslands) {
   const left = [], right = [];
   for (let ly = 0; ly <= H; ly += 12) {
     const s = river.sample(top + ly);
-    left.push([s.cx - s.hw - WORLD_X0, ly]);
-    right.push([s.cx + s.hw - WORLD_X0, ly]);
+    left.push([s.cx - s.hw - WORLD.x0, ly]);
+    right.push([s.cx + s.hw - WORLD.x0, ly]);
   }
 
   // Shimmer dashes drifting on the water.
@@ -129,7 +139,7 @@ export function drawChunk(scene, top, river, theme, rng, withIslands) {
   for (let i = 0; i < 55; i++) {
     const ly = rand(rng, 10, H - 10);
     const s = river.sample(top + ly);
-    const x = s.cx - s.hw + rand(rng, 12, Math.max(13, s.hw * 2 - 12)) - WORLD_X0;
+    const x = s.cx - s.hw + rand(rng, 12, Math.max(13, s.hw * 2 - 12)) - WORLD.x0;
     const len = rand(rng, 8, 26);
     g.lineBetween(x, ly, x + len, ly);
   }
@@ -148,7 +158,7 @@ export function drawChunk(scene, top, river, theme, rng, withIslands) {
   g.generateTexture(key, W, H);
   g.destroy();
 
-  const image = scene.add.image(WORLD_X0, top, key).setOrigin(0, 0).setDepth(0);
+  const image = scene.add.image(WORLD.x0, top, key).setOrigin(0, 0).setDepth(0);
 
   // Decorations on the banks: tinted trees, rocks and crystals.
   const deco = [];
@@ -158,7 +168,7 @@ export function drawChunk(scene, top, river, theme, rng, withIslands) {
     const s = river.sample(top + ly);
     const side = chance(rng, 0.5) ? -1 : 1;
     const wx = s.cx + side * (s.hw + rand(rng, 18, 130));
-    if (wx < WORLD_X0 + 10 || wx > WORLD_X0 + WORLD_W - 10) continue;
+    if (wx < WORLD.x0 + 10 || wx > WORLD.x0 + WORLD.w - 10) continue;
     const kind = pick(rng, kinds);
     const spr = scene.add.image(wx, top + ly, kind)
       .setTint(kind === 'deco_rock' ? 0x8a90a8 : theme.deco)

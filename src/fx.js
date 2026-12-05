@@ -2,7 +2,7 @@
 // controller that gives the game its punch-in/punch-out camera language.
 
 import { Phaser } from './phaser.js';
-import { GAME_W, GAME_H } from './river.js';
+import { VIEW } from './river.js';
 import { clamp, damp, rand } from './util.js';
 
 export class Fx {
@@ -53,7 +53,7 @@ export class Fx {
 
     // Speed lines — screen-space, only while boosting.
     this.lines = scene.add.particles(0, 0, 'streak', {
-      x: { min: -40, max: GAME_W + 40 }, y: -30,
+      x: { min: -40, max: VIEW.w + 40 }, y: -30,
       speedY: { min: 1000, max: 1700 }, lifespan: 480,
       alpha: { start: 0.5, end: 0 }, scaleY: { min: 1, max: 3.4 },
       blendMode: 'ADD', tint: 0x9fe8ff, frequency: 26,

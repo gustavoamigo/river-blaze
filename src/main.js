@@ -3,13 +3,19 @@
 
 import { Phaser } from './phaser.js';
 import { GameScene } from './scene.js';
-import { GAME_W, GAME_H } from './river.js';
+import { VIEW, configureView } from './river.js';
+
+// Pick the playfield once at boot: a wide landscape canyon on desktop/tablet-landscape,
+// a taller portrait one on phones. configureView() also sizes the world chunks so the
+// camera's zoom-out never shows the void.
+const landscape = window.innerWidth >= window.innerHeight * 1.05;
+configureView(landscape ? 1024 : 640, landscape ? 768 : 960);
 
 const config = {
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME_W,
-  height: GAME_H,
+  width: VIEW.w,
+  height: VIEW.h,
   backgroundColor: '#05030f',
   scale: {
     mode: Phaser.Scale.FIT,

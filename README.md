@@ -36,6 +36,10 @@ npm ci && npm run build         # dist/: the game packed for GitHub Pages
 - **Boost pads** on the water, **fuel depots** to hover over, **bridges** you must blow
   up, islands, tanks on the banks, patrolling boats, bombing helicopters, enemy jet
   flybys and a **gunship boss** every zone.
+- **The plain is flyable.** It's a jet: leaving the river never kills you, it just burns
+  fuel faster in the turbulence — and the tanks on the banks are happy to snipe you.
+- **Adaptive screen** — a wide landscape canyon on desktop, a taller portrait one on
+  phones, chosen at boot.
 - **Zones** — every 1.4 km the canyon repaints itself: Emerald Canyon → Magma Gulch →
   Azure Night → Vaporwave Dusk (and back), with a zone bonus and a fresh gunship.
 - **Combo chains** — kill without pausing and your multiplier climbs to x8.

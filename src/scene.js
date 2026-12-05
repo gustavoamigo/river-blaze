@@ -2,7 +2,7 @@
 // the player jet, enemies, weapons, fuel, zones, collisions, camera and scoring.
 
 import { Phaser } from './phaser.js';
-import { GAME_W, GAME_H, CHUNK_H, THEMES, RiverPath, ChunkManager } from './river.js';
+import { VIEW, WORLD, CHUNK_H, THEMES, RiverPath, ChunkManager } from './river.js';
 import { makeTextures, bridgeTexture } from './entities.js';
 import { Fx } from './fx.js';
 import { Hud } from './hud.js';
@@ -34,7 +34,7 @@ export class GameScene extends Phaser.Scene {
     this.cam.setBackgroundColor('#05030f');
 
     // camera bounds used by spawn/cull logic (set every frame in applyCamera)
-    this.camTop = -GAME_H; this.camBottom = 0;
+    this.camTop = -VIEW.h; this.camBottom = 0;
 
     try { this.best = +(localStorage.getItem('riverblaze.best') || 0) || 0; } catch { this.best = 0; }
     this.hud.setHigh(this.best);
@@ -79,6 +79,7 @@ export class GameScene extends Phaser.Scene {
     this.dist = 0; this.speed = 0; this.boostT = 0;
     this.nextZoneAt = ZONE_LEN; this.zoneCount = 0;
     this.nextBridgeY = -2400;
+    this.plainHinted = false;
     this.fireCd = 0; this.jetTimer = rand(this.rng, 5, 9); this.ambientT = 1;
     this.lastCountN = 99;
     this.deathT = 0; this.deathCause = '';
@@ -86,7 +87,7 @@ export class GameScene extends Phaser.Scene {
     this.attractY = 0;
     this.timeNow = 0;
 
-    this.player = { x: GAME_W / 2, y: 0, vx: 0, invuln: 0 };
+    this.player = { x: VIEW.w / 2, y: 0, vx: 0, invuln: 0 };
     this.jet = this.add.image(this.player.x, this.player.y, 'jet').setDepth(25).setVisible(!attract);
 
     this.state = attract ? 'attract' : 'idle';
@@ -169,18 +170,19 @@ export class GameScene extends Phaser.Scene {
   applyCamera(z) {
     const cam = this.cam;
     cam.setZoom(z);
-    const visW = GAME_W / z, visH = GAME_H / z;
+    const visW = VIEW.w / z, visH = VIEW.h / z;
     let fx0, fy0, frac;
     if (this.state === 'attract') {
-      fx0 = GAME_W / 2 + Math.sin(this.attractY * 0.002) * 70;
+      fx0 = VIEW.w / 2 + Math.sin(this.attractY * 0.002) * 70;
       fy0 = this.attractY;
       frac = 0.5;
     } else {
       fx0 = this.player.x + this.player.vx * 0.12;
       fy0 = this.player.y;
-      frac = 0.72;
+      // landscape gives height to spare: push the jet lower for more look-ahead
+      frac = VIEW.w > VIEW.h ? 0.8 : 0.72;
     }
-    const sx = clamp(fx0 - visW / 2, -90, 630 - visW);
+    const sx = clamp(fx0 - visW / 2, WORLD.x0, WORLD.x0 + WORLD.w - visW);
     const sy = fy0 - visH * frac;
     cam.setScroll(sx, sy);
     this.camTop = sy; this.camBottom = sy + visH;
@@ -287,8 +289,19 @@ export class GameScene extends Phaser.Scene {
     this.fx.zoomTarget = zoomTarget;
     this.fx.speedLines(boosting || this.boostT > 0);
 
-    // banks
-    if (Math.abs(p.x - s.cx) > s.hw - 8) { this.crash('wall'); return; }
+    // The plain beyond the banks is flyable — it's a jet, not a boat. Terrain flight
+    // costs extra fuel (turbulence) and kicks up dust, but it doesn't kill you.
+    // Targets, depots and pads all live on the river, so staying over water pays.
+    if (Math.abs(p.x - s.cx) > s.hw - 6) {
+      this.fuel = clamp(this.fuel - 2.4 * dt, 0, 100);
+      if (chance(this.rng, dt * 8)) this.fx.smoke.explode(1, p.x + rand(this.rng, -14, 14), p.y + 18);
+      if (!this.plainHinted) {
+        this.plainHinted = true;
+        this.hud.banner('TERRAIN FLIGHT', 'the plain is safe — but fuel burns faster and targets live on the river', 2800);
+      }
+    }
+    // hard world edge (the canyon ends somewhere!)
+    p.x = clamp(p.x, WORLD.x0 + 26, WORLD.x0 + WORLD.w - 26);
 
     // islands
     for (const isl of this.chunksM.islandsIn(p.y - 70, p.y + 70)) {
@@ -468,7 +481,7 @@ export class GameScene extends Phaser.Scene {
       sh.x += sh.vx * dt;
       sh.y += sh.vy * dt;
       sh.spr.setPosition(sh.x, sh.y);
-      let dead = sh.life <= 0 || sh.y > this.camBottom + 150 || sh.x < -150 || sh.x > GAME_W + 150;
+      let dead = sh.life <= 0 || sh.y > this.camBottom + 150 || sh.x < -150 || sh.x > VIEW.w + 150;
       if (!dead && p.invuln <= 0) {
         const dx = p.x - sh.x, dy = p.y - sh.y;
         if (dx * dx + dy * dy < 17 * 17) { this.crash('shot'); dead = true; }
@@ -573,7 +586,7 @@ export class GameScene extends Phaser.Scene {
     const dir = chance(this.rng, 0.5) ? 1 : -1;
     const y = this.camTop - 60;
     const e = {
-      kind: 'ejet', x: dir > 0 ? -60 : GAME_W + 60, y,
+      kind: 'ejet', x: dir > 0 ? -60 : VIEW.w + 60, y,
       vx: dir * rand(this.rng, 330, 470), hp: 1, r: 18, cd: 99,
     };
     e.spr = this.add.image(e.x, y, 'ejet').setDepth(20).setTint(0xffb347)
@@ -659,7 +672,7 @@ export class GameScene extends Phaser.Scene {
             if (Math.abs(e.y - (p.y - 540)) < 30) e.entering = false;
           } else {
             e.y = damp(e.y, p.y - 520, 2, dt);
-            e.x = damp(e.x, clamp(p.x + Math.sin(this.timeNow * 0.001) * 150, 80, GAME_W - 80), 1.4, dt);
+            e.x = damp(e.x, clamp(p.x + Math.sin(this.timeNow * 0.001) * 150, 80, VIEW.w - 80), 1.4, dt);
             if (playing) {
               e.cd -= dt;
               if (e.cd <= 0) {
@@ -688,7 +701,7 @@ export class GameScene extends Phaser.Scene {
       if (e.kind === 'gunship') e.spr.setRotation(Math.sin(this.timeNow * 0.002) * 0.05);
 
       // cull far below the camera (or off-screen side to side for flybys)
-      if (e.y > this.camBottom + 500 || (e.kind === 'ejet' && (e.x < -140 || e.x > GAME_W + 140))) {
+      if (e.y > this.camBottom + 500 || (e.kind === 'ejet' && (e.x < -140 || e.x > VIEW.w + 140))) {
         if (e.kind === 'gunship') this.hud.setBoss(null);
         this.destroyEnemy(i);
       }
