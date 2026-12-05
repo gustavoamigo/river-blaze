@@ -5,6 +5,7 @@
 // <script type="module"> imports — so index.html loads it with a plain <script> tag and the vendor folder
 // is copied into dist/ as-is. index.html, style.css, the manifest and the icons are copied unchanged.
 import { build } from 'esbuild';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +21,16 @@ await build({
   bundle: true, format: 'esm', minify: true, target: 'es2022', logLevel: 'warning',
 });
 
-for (const f of ['index.html', 'style.css', 'manifest.webmanifest', '.nojekyll']) {
+// Cache-bust the bundle: GitHub Pages serves with cache-control: max-age=600, so a
+// plain reload can keep handing out the previous build for minutes. Fingerprinting
+// the script URL makes every deploy fetch fresh on the first reload.
+const bundlePath = path.join(OUT, 'src', 'main.js');
+const hash = crypto.createHash('sha256').update(fs.readFileSync(bundlePath)).digest('hex').slice(0, 8);
+let html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+html = html.replace('src="src/main.js"', `src="src/main.js?v=${hash}"`);
+fs.writeFileSync(path.join(OUT, 'index.html'), html);
+
+for (const f of ['style.css', 'manifest.webmanifest', '.nojekyll']) {
   fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 }
 fs.cpSync(path.join(ROOT, 'icons'), path.join(OUT, 'icons'), { recursive: true });
