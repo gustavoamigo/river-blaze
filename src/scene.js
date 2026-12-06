@@ -80,6 +80,7 @@ export class GameScene extends Phaser.Scene {
     this.nextZoneAt = ZONE_LEN; this.zoneCount = 0;
     this.nextBridgeY = -2400;
     this.plainHinted = false;
+    this.cineT = 0;
     this.fireCd = 0; this.jetTimer = rand(this.rng, 8, 13); this.ambientT = 1;
     this.lastCountN = 99;
     this.deathT = 0; this.deathCause = '';
@@ -287,6 +288,8 @@ export class GameScene extends Phaser.Scene {
     let zoomTarget = 1;
     if (s.hw < 95 && Math.abs(p.x - s.cx) < s.hw - 12) zoomTarget = 1.07;
     if (boosting) zoomTarget = Math.min(zoomTarget, 0.9);
+    // zone-transition breath: a slow eased pull-out, never a snap
+    if (this.cineT > 0) { this.cineT -= dt; zoomTarget = Math.min(zoomTarget, 0.94); }
     this.fx.zoomTarget = zoomTarget;
     this.fx.speedLines(boosting || this.boostT > 0);
 
@@ -920,7 +923,7 @@ export class GameScene extends Phaser.Scene {
     this.hud.banner(th.name, 'zone bonus +250 · bomb +1 💣', 1900);
     audio.zone();
     this.fx.flash(th.accent, 220);
-    this.fx.punch(-0.16); // a breath-wide zoom-out as the world changes colour
+    this.cineT = 1.6; // gentle breath-wide pull-out as the world changes colour
     // the first zone stays gunship-free so new pilots learn the ropes
     if (this.zoneCount >= 2) this.spawnGunship();
   }
