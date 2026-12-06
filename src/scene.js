@@ -104,7 +104,6 @@ export class GameScene extends Phaser.Scene {
     this.resetWorld(false);
     this.jet.setVisible(true);
     this.fx.attachTrail(this.jet);
-    audio.engineStart();
     this.state = 'countdown';
     this.countdownT = 3.0;
     this.hud.showScreen(null);
@@ -114,7 +113,6 @@ export class GameScene extends Phaser.Scene {
 
   toTitle() {
     audio.musicStop();
-    audio.engineStop();
     this.rng = mulberry32(this.newSeed());
     this.resetWorld(true);
     this.hud.showGameplay(false);
@@ -828,7 +826,6 @@ export class GameScene extends Phaser.Scene {
     this.hud.setLives(this.lives);
     this.combo = 1; this.hud.setCombo(1);
     audio.explosion(1.6);
-    audio.engineStop(0.3);
     this.fx.detachTrail();
     this.fx.speedLines(false);
     const p = this.player;
@@ -884,7 +881,6 @@ export class GameScene extends Phaser.Scene {
     this.fuel = Math.max(this.fuel, 50); // mercy fuel, so nobody respawns into a dead tank
     this.jet.setVisible(true).setPosition(p.x, p.y).setRotation(0).setAlpha(1);
     this.fx.attachTrail(this.jet);
-    audio.engineStart();
     this.state = 'play';
     this.hud.banner('BACK IN THE FIGHT', `${this.lives} jet${this.lives === 1 ? '' : 's'} left`, 1300);
   }

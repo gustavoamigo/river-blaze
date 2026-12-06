@@ -4,7 +4,6 @@
 let ctx = null;
 let master = null, sfxBus = null, musicBus = null, delaySend = null;
 let noiseBuf = null;
-let engine = null;
 
 let muted = false;
 try { muted = localStorage.getItem('riverblaze.muted') === '1'; } catch { /* private mode, no biggie */ }
@@ -217,36 +216,6 @@ export const audio = {
     [392, 311, 262, 196].forEach((f, i) =>
       tone({ type: 'sawtooth', f0: f, f1: f * 0.97, dur: 0.32, vol: 0.11, when: i * 0.24 }));
     noise({ dur: 1.2, vol: 0.16, f0: 900, f1: 70, when: 0.25 });
-  },
-
-  // ---- continuous engine hum, pitched by speed ----
-  engineStart() {
-    if (!ensure() || engine) return;
-    const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 70;
-    const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 71.5; // detuned = fat
-    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 340; f.Q.value = 2;
-    const g = ctx.createGain(); g.gain.value = 0;
-    o1.connect(f); o2.connect(f); f.connect(g); g.connect(sfxBus);
-    o1.start(); o2.start();
-    engine = { o1, o2, f, g };
-    g.gain.setTargetAtTime(0.05, ctx.currentTime, 0.3);
-  },
-
-  engineUpdate(speed01, boosting) {
-    if (!engine || !ctx) return;
-    const t = ctx.currentTime;
-    engine.o1.frequency.setTargetAtTime(58 + 66 * speed01 + (boosting ? 26 : 0), t, 0.08);
-    engine.o2.frequency.setTargetAtTime(59.5 + 67 * speed01 + (boosting ? 27 : 0), t, 0.08);
-    engine.f.frequency.setTargetAtTime(300 + 900 * speed01 + (boosting ? 550 : 0), t, 0.1);
-    engine.g.gain.setTargetAtTime(0.04 + 0.03 * speed01 + (boosting ? 0.03 : 0), t, 0.15);
-  },
-
-  engineStop(fade = 0.5) {
-    if (!engine || !ctx) return;
-    const e = engine;
-    engine = null;
-    e.g.gain.setTargetAtTime(0, ctx.currentTime, fade / 3);
-    setTimeout(() => { try { e.o1.stop(); e.o2.stop(); } catch { /* already stopped */ } }, fade * 1000 + 500);
   },
 
   // ---- music control; pump() is called every frame from the scene ----
